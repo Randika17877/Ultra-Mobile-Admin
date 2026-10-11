@@ -3,7 +3,7 @@
 import { AppSidebar } from "@/components/app-sidebar"
 import { SiteHeader } from "@/components/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { useEffect, useState } from "react"
+import { useEffect, useState, Fragment } from "react"
 import { toast } from "sonner"
 import { IconSearch, IconRefresh, IconChevronDown } from "@tabler/icons-react"
 
@@ -60,11 +60,15 @@ export default function OrdersPage() {
     setLoading(true)
     try {
       const res = await fetch("/api/orders")
+      if (!res.ok) throw new Error("Failed to fetch")
       const data = await res.json()
-      setOrders(data)
-      setFiltered(data)
+      const list = Array.isArray(data) ? data : []
+      setOrders(list)
+      setFiltered(list)
     } catch {
       toast.error("Failed to load orders")
+      setOrders([])
+      setFiltered([])
     } finally {
       setLoading(false)
     }
@@ -185,101 +189,103 @@ export default function OrdersPage() {
                       </td>
                     </tr>
                   ) : (
-                    filtered.map((order) => (
-                      <>
-                        <tr
-                          key={order.docId}
-                          className="border-b hover:bg-muted/20 transition-colors cursor-pointer"
-                          onClick={() =>
-                            setExpanded(expanded === order.docId ? null : order.docId)
-                          }
-                        >
-                          <td className="px-4 py-3">
-                            <IconChevronDown
-                              size={14}
-                              className={`text-muted-foreground transition-transform ${
-                                expanded === order.docId ? "rotate-180" : ""
-                              }`}
-                            />
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs font-medium">
-                            #{(order.orderId || String(order.id)).slice(-8).toUpperCase()}
-                          </td>
-                          <td className="px-4 py-3 font-medium">{order.customer || "—"}</td>
-                          <td className="px-4 py-3 text-muted-foreground text-sm">
-                            {order.date
-                              ? new Date(order.date).toLocaleDateString("en-LK", {
-                                  day: "2-digit", month: "short", year: "numeric",
-                                })
-                              : "—"}
-                          </td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
-                                statusColor[order.status?.toUpperCase()] ||
-                                "bg-gray-500/10 text-gray-600 border-gray-200"
-                              }`}
-                            >
-                              {order.status || "UNKNOWN"}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-right font-semibold">
-                            LKR {(order.total || 0).toLocaleString("en-LK", { minimumFractionDigits: 2 })}
-                          </td>
-                          <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
-                            <select
-                              value={order.status?.toUpperCase() || "PENDING"}
-                              onChange={(e) => handleStatusChange(order, e.target.value)}
-                              disabled={updatingStatus === order.docId}
-                              className="rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
-                            >
-                              {STATUSES.map((s) => (
-                                <option key={s} value={s}>{s}</option>
-                              ))}
-                            </select>
-                          </td>
-                        </tr>
-                        {expanded === order.docId && (
-                          <tr key={`${order.docId}-detail`} className="bg-muted/10">
-                            <td colSpan={7} className="px-6 py-4">
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                                {order.shippingAddress && (
-                                  <div>
-                                    <p className="font-medium mb-1">Shipping Address</p>
-                                    <div className="text-muted-foreground space-y-0.5">
-                                      <p>{order.shippingAddress.name}</p>
-                                      <p>{order.shippingAddress.email}</p>
-                                      <p>{order.shippingAddress.contact}</p>
-                                      <p>{order.shippingAddress.address1}</p>
-                                      {order.shippingAddress.address2 && <p>{order.shippingAddress.address2}</p>}
-                                      <p>{order.shippingAddress.city}, {order.shippingAddress.postcode}</p>
-                                    </div>
-                                  </div>
-                                )}
-                                {order.orderItems && order.orderItems.length > 0 && (
-                                  <div>
-                                    <p className="font-medium mb-1">Order Items ({order.orderItems.length})</p>
-                                    <div className="space-y-1">
-                                      {order.orderItems.map((item, i) => (
-                                        <div key={i} className="text-muted-foreground">
-                                          <span className="font-mono text-xs">{item.productId?.slice(-6)}</span>
-                                          {" — "}Qty: {item.quantity} × LKR {item.unitPrice?.toLocaleString()}
-                                          {item.attributes?.map((a) => (
-                                            <span key={a.name} className="ml-1 text-xs bg-muted rounded px-1">
-                                              {a.name}: {a.value}
-                                            </span>
-                                          ))}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
+                    filtered.map((order, index) => {
+                      const orderKey = order.docId || order.orderId || String(order.id) || `order-${index}`
+                      return (
+                        <Fragment key={orderKey}>
+                          <tr
+                            className="border-b hover:bg-muted/20 transition-colors cursor-pointer"
+                            onClick={() =>
+                              setExpanded(expanded === order.docId ? null : order.docId)
+                            }
+                          >
+                            <td className="px-4 py-3">
+                              <IconChevronDown
+                                size={14}
+                                className={`text-muted-foreground transition-transform ${
+                                  expanded === order.docId ? "rotate-180" : ""
+                                }`}
+                              />
+                            </td>
+                            <td className="px-4 py-3 font-mono text-xs font-medium">
+                              #{(order.orderId || String(order.id)).slice(-8).toUpperCase()}
+                            </td>
+                            <td className="px-4 py-3 font-medium">{order.customer || "—"}</td>
+                            <td className="px-4 py-3 text-muted-foreground text-sm">
+                              {order.date
+                                ? new Date(order.date).toLocaleDateString("en-LK", {
+                                    day: "2-digit", month: "short", year: "numeric",
+                                  })
+                                : "—"}
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                                  statusColor[order.status?.toUpperCase()] ||
+                                  "bg-gray-500/10 text-gray-600 border-gray-200"
+                                }`}
+                              >
+                                {order.status || "UNKNOWN"}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3 text-right font-semibold">
+                              LKR {(order.total || 0).toLocaleString("en-LK", { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                              <select
+                                value={order.status?.toUpperCase() || "PENDING"}
+                                onChange={(e) => handleStatusChange(order, e.target.value)}
+                                disabled={updatingStatus === order.docId}
+                                className="rounded-md border bg-background px-2 py-1 text-xs outline-none focus:ring-2 focus:ring-ring disabled:opacity-50"
+                              >
+                                {STATUSES.map((s) => (
+                                  <option key={s} value={s}>{s}</option>
+                                ))}
+                              </select>
                             </td>
                           </tr>
-                        )}
-                      </>
-                    ))
+                          {expanded === order.docId && (
+                            <tr className="bg-muted/10">
+                              <td colSpan={7} className="px-6 py-4">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                                  {order.shippingAddress && (
+                                    <div>
+                                      <p className="font-medium mb-1">Shipping Address</p>
+                                      <div className="text-muted-foreground space-y-0.5">
+                                        <p>{order.shippingAddress.name}</p>
+                                        <p>{order.shippingAddress.email}</p>
+                                        <p>{order.shippingAddress.contact}</p>
+                                        <p>{order.shippingAddress.address1}</p>
+                                        {order.shippingAddress.address2 && <p>{order.shippingAddress.address2}</p>}
+                                        <p>{order.shippingAddress.city}, {order.shippingAddress.postcode}</p>
+                                      </div>
+                                    </div>
+                                  )}
+                                  {order.orderItems && order.orderItems.length > 0 && (
+                                    <div>
+                                      <p className="font-medium mb-1">Order Items ({order.orderItems.length})</p>
+                                      <div className="space-y-1">
+                                        {order.orderItems.map((item, i) => (
+                                          <div key={item.productId ? `${item.productId}-${i}` : i} className="text-muted-foreground">
+                                            <span className="font-mono text-xs">{item.productId?.slice(-6)}</span>
+                                            {" — "}Qty: {item.quantity} × LKR {item.unitPrice?.toLocaleString()}
+                                            {item.attributes?.map((a, attrIdx) => (
+                                              <span key={a.name ? `${a.name}-${attrIdx}` : attrIdx} className="ml-1 text-xs bg-muted rounded px-1">
+                                                {a.name}: {a.value}
+                                              </span>
+                                            ))}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      )
+                    })
                   )}
                 </tbody>
               </table>

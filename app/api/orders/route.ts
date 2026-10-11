@@ -3,10 +3,15 @@ import { adminDb } from "@/lib/firebase-admin";
 
 export async function GET() {
   try {
-    const snapshot = await adminDb
-      .collection("orders")
-      .orderBy("orderDate", "desc")
-      .get();
+    let snapshot;
+    try {
+      snapshot = await adminDb
+        .collection("orders")
+        .orderBy("orderDate", "desc")
+        .get();
+    } catch {
+      snapshot = await adminDb.collection("orders").get();
+    }
 
     const orders = snapshot.docs.map((doc, index) => {
       const data = doc.data();
