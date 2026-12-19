@@ -34,7 +34,17 @@ if (!getApps().length) {
   }
 }
 
-export const adminDb = getFirestore();
-export const adminAuth = getAuth();
-export const adminStorage = getStorage();
-export const adminMessaging = getMessaging();
+const isInitialized = getApps().length > 0;
+
+export const adminDb = isInitialized
+  ? getFirestore()
+  : (null as unknown as ReturnType<typeof getFirestore>);
+export const adminAuth = isInitialized
+  ? getAuth()
+  : (null as unknown as ReturnType<typeof getAuth>);
+export const adminStorage = isInitialized
+  ? getStorage()
+  : (null as unknown as ReturnType<typeof getStorage>);
+export const adminMessaging = isInitialized
+  ? getMessaging()
+  : (null as unknown as ReturnType<typeof getMessaging>);
